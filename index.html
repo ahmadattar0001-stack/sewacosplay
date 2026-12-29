@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SewaCosplay Nusantara</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:#f4f3f8;color:#222}
+header{position:sticky;top:0;z-index:2;background:#6c3bd1;color:#fff;padding:12px 16px}
+.top{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.top b{flex:1}
+input,select,button{font:inherit;padding:10px;border-radius:8px;border:1px solid #ccc;background:#fff;color:#222;min-width:0}
+header input{width:100%;border:0}
+header button{padding:6px 10px;font-size:13px}
+button{cursor:pointer;background:#6c3bd1;color:#fff;border:0;font-weight:600}
+.alt{background:#eee7fb;color:#4b239c}
+main{max-width:1000px;margin:auto;padding:16px}
+.note{background:#fff4cc;padding:10px;border-radius:8px;font-size:13px;margin-bottom:12px}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:12px}
+.card{background:#fff;border-radius:12px;overflow:hidden;cursor:pointer;box-shadow:0 1px 4px #0002}
+.pic{height:150px;background:#ddd2f7;display:flex;align-items:center;justify-content:center;font-size:56px}
+.pic img{width:100%;height:100%;object-fit:cover}
+.body{padding:10px;font-size:13px}
+.body h3{font-size:14px}
+.price{color:#d9480f;font-weight:700;font-size:15px;margin:4px 0}
+dialog{width:min(94vw,460px);max-height:90vh;margin:auto;border:0;border-radius:14px;padding:16px;overflow:auto}
+dialog::backdrop{background:#0008}
+dialog h2{font-size:18px;margin:8px 0}
+dialog p,dialog ul{margin:6px 0;font-size:14px}
+dialog ul{padding-left:18px}
+.row{display:flex;gap:8px;margin-top:10px}
+.row>*{flex:1}
+form{display:grid;gap:8px}
+#msgs{height:260px;overflow:auto;background:#f4f3f8;border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.m{padding:8px 10px;border-radius:10px;max-width:85%;font-size:14px;background:#fff;overflow-wrap:anywhere}
+.m.me{background:#d9ccff;align-self:flex-end}
+#inboxList button{display:block;width:100%;text-align:left;margin-top:6px}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <b>🎭 SewaCosplay</b>
+    <button class="alt" id="inboxBtn">💬 Pesan</button>
+    <button class="alt" id="addBtn">+ Lapak</button>
+    <button class="alt" id="authBtn">Masuk</button>
+  </div>
+  <input id="q" placeholder="Cari karakter, anime, game, toko, kota...">
+</header>
+<main>
+  <div class="note" id="note" hidden></div>
+  <div class="filters">
+    <select id="fKat"></select>
+    <select id="fSeri"></select>
+    <select id="fKar"></select>
+    <select id="fWil"></select>
+    <select id="fProv"></select>
+    <select id="fSort">
+      <option value="">Terbaru</option>
+      <option value="asc">Harga termurah</option>
+      <option value="desc">Harga termahal</option>
+    </select>
+  </div>
+  <div class="grid" id="list"></div>
+</main>
+
+<dialog id="detail"></dialog>
+
+<dialog id="auth">
+  <h2>Masuk / Daftar</h2>
+  <form id="authForm">
+    <input name="email" type="email" placeholder="Email" required>
+    <input name="password" type="password" placeholder="Password (min. 6 karakter)" minlength="6" required>
+    <button value="masuk">Masuk</button>
+    <button value="daftar" class="alt">Daftar akun baru</button>
+    <button type="button" class="alt" onclick="auth.close()">Batal</button>
+  </form>
+</dialog>
+
+<dialog id="inbox">
+  <h2>Pesan Kamu</h2>
+  <div id="inboxList"></div>
+  <div class="row"><button type="button" class="alt" onclick="inbox.close()">Tutup</button></div>
+</dialog>
+
+<dialog id="chat">
+  <h2 id="chatTitle"></h2>
+  <div id="msgs"></div>
+  <form id="chatForm" class="row">
+    <input id="msg" placeholder="Tulis pesan..." maxlength="1000" autocomplete="off">
+    <button style="flex:0 0 auto">Kirim</button>
+  </form>
+  <div class="row"><button type="button" class="alt" onclick="chat.close()">Tutup</button></div>
+</dialog>
+
+<dialog id="add">
+  <h2>Daftarkan Kostum</h2>
+  <form id="addForm">
+    <select name="seri" id="aSeri" required></select>
+    <input name="karakter" id="aKar" list="karList" placeholder="Nama karakter (pilih atau ketik)" maxlength="80" required>
+    <datalist id="karList"></datalist>
+    <input name="serilain" placeholder="Judul seri (jika pilih Lainnya)" maxlength="80">
+    <input name="toko" placeholder="Nama toko rental" maxlength="80" required>
+    <select name="prov" id="aProv" required></select>
+    <input name="kota" placeholder="Kota / Kabupaten" maxlength="80" required>
+    <input name="harga" type="number" min="0" placeholder="Harga full set per 3 hari (Rp)" required>
+    <input name="tambah" type="number" min="0" placeholder="Biaya tambahan per hari (Rp)" required>
+    <input name="deposit" type="number" min="0" placeholder="Deposit (Rp)" required>
+    <input name="ukuran" placeholder="Ukuran (S, M, L, XL)" maxlength="40" required>
+    <input name="isi" placeholder="Isi full set, pisahkan dengan koma" maxlength="500" required>
+    <input name="wa" type="tel" placeholder="WhatsApp (opsional, tampil publik)" pattern="(08|628)[0-9]{7,12}">
+    <label>Foto kostum <input name="foto" type="file" accept="image/*"></label>
+    <div class="row"><button type="button" class="alt" onclick="add.close()">Batal</button><button>Simpan</button></div>
+  </form>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// ===== ISI DUA BARIS INI dari Supabase > Project Settings > API =====
+const SUPABASE_URL = "";
+const SUPABASE_KEY = ""; // kunci anon / publishable, JANGAN service_role
+// ====================================================================
+
+const KARAKTER = {
+  "Anime": {
+    "Naruto": "Naruto Uzumaki,Sasuke Uchiha,Sakura Haruno,Kakashi Hatake,Itachi Uchiha,Hinata Hyuga,Gaara,Madara Uchiha",
+    "One Piece": "Monkey D. Luffy,Roronoa Zoro,Nami,Sanji,Nico Robin,Portgas D. Ace,Trafalgar Law,Boa Hancock",
+    "Demon Slayer": "Tanjiro Kamado,Nezuko Kamado,Zenitsu Agatsuma,Inosuke Hashibira,Giyu Tomioka,Shinobu Kocho,Kyojuro Rengoku,Mitsuri Kanroji",
+    "Jujutsu Kaisen": "Yuji Itadori,Megumi Fushiguro,Nobara Kugisaki,Satoru Gojo,Ryomen Sukuna,Maki Zenin,Toji Fushiguro",
+    "Attack on Titan": "Eren Yeager,Mikasa Ackerman,Armin Arlert,Levi Ackerman,Erwin Smith",
+    "Spy x Family": "Loid Forger,Yor Forger,Anya Forger",
+    "Frieren": "Frieren,Fern,Stark,Himmel",
+    "Chainsaw Man": "Denji,Power,Makima,Aki Hayakawa,Reze",
+    "Bleach": "Ichigo Kurosaki,Rukia Kuchiki,Orihime Inoue,Toshiro Hitsugaya",
+    "Dragon Ball": "Goku,Vegeta,Gohan,Bulma,Trunks",
+    "Sailor Moon": "Sailor Moon,Sailor Mercury,Sailor Mars,Tuxedo Mask",
+    "Oshi no Ko": "Ai Hoshino,Ruby Hoshino,Kana Arima"
+  },
+  "Game": {
+    "Genshin Impact": "Raiden Shogun,Zhongli,Hu Tao,Nahida,Furina,Ganyu,Kamisato Ayaka,Xiao,Kazuha",
+    "Honkai Star Rail": "Kafka,Firefly,Acheron,March 7th,Dan Heng,Robin",
+    "Mobile Legends": "Gusion,Kagura,Lesley,Alucard,Miya,Layla,Gatotkaca",
+    "Final Fantasy": "Cloud Strife,Tifa Lockhart,Aerith Gainsborough,Sephiroth",
+    "Valorant": "Jett,Sage,Reyna,Killjoy,Viper",
+    "League of Legends": "Ahri,Jinx,Vi,Lux,Yasuo",
+    "NieR Automata": "2B,9S,A2",
+    "Blue Archive": "Shiroko,Hoshino,Arona,Hina"
+  },
+  "Film & Series": {
+    "Marvel": "Spider-Man,Iron Man,Captain America,Thor,Black Widow,Scarlet Witch,Deadpool",
+    "DC": "Batman,Superman,Wonder Woman,Joker,Harley Quinn",
+    "Harry Potter": "Harry Potter,Hermione Granger,Ron Weasley,Draco Malfoy",
+    "Star Wars": "Darth Vader,Luke Skywalker,Leia Organa,Rey",
+    "Wednesday": "Wednesday Addams,Enid Sinclair"
+  },
+  "Tokusatsu": {
+    "Kamen Rider": "Kamen Rider Black,Kamen Rider Den-O,Kamen Rider Build,Kamen Rider Zero-One",
+    "Super Sentai": "Ranger Merah,Ranger Biru,Ranger Pink,Ranger Kuning",
+    "Ultraman": "Ultraman,Ultraman Tiga,Ultraman Zero"
+  },
+  "Vtuber & Vocaloid": {
+    "Vocaloid": "Hatsune Miku,Kagamine Rin,Kagamine Len,Megurine Luka",
+    "Hololive": "Gawr Gura,Houshou Marine,Usada Pekora,Kobo Kanaeru,Moona Hoshinova"
+  },
+  "Lainnya": { "Lainnya": "" }
+};
+const SERI = {};
+for (const [kat, isi] of Object.entries(KARAKTER))
+  for (const [s, k] of Object.entries(isi)) SERI[s] = { kat, chars: k ? k.split(',') : [] };
+
+const WILAYAH = {
+  "Sumatera":["Aceh","Sumatera Utara","Sumatera Barat","Riau","Kepulauan Riau","Jambi","Sumatera Selatan","Kepulauan Bangka Belitung","Bengkulu","Lampung"],
+  "Jawa":["Banten","DKI Jakarta","Jawa Barat","Jawa Tengah","DI Yogyakarta","Jawa Timur"],
+  "Bali & Nusa Tenggara":["Bali","Nusa Tenggara Barat","Nusa Tenggara Timur"],
+  "Kalimantan":["Kalimantan Barat","Kalimantan Tengah","Kalimantan Selatan","Kalimantan Timur","Kalimantan Utara"],
+  "Sulawesi":["Sulawesi Utara","Gorontalo","Sulawesi Tengah","Sulawesi Barat","Sulawesi Selatan","Sulawesi Tenggara"],
+  "Maluku":["Maluku","Maluku Utara"],
+  "Papua":["Papua","Papua Barat","Papua Selatan","Papua Tengah","Papua Pegunungan","Papua Barat Daya"]
+};
+const ICON = {"Anime":"🥷","Game":"🎮","Film & Series":"🎬","Tokusatsu":"🦾","Vtuber & Vocaloid":"🎤","Lainnya":"🎭"};
+
+const $ = id => document.getElementById(id);
+const detail = $('detail'), chat = $('chat'), add = $('add'), auth = $('auth'), inbox = $('inbox');
+const db = SUPABASE_URL && SUPABASE_KEY && window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+let user = null, data = [], shown = [], room = null;
+
+const contoh = (karakter, seri, prov, kota, harga) => ({
+  karakter, seri, kat: SERI[seri].kat, toko: 'Toko Contoh', prov, kota, harga,
+  tambah: 25000, deposit: 100000, ukuran: 'M, L', isi: 'Kostum, Wig, Aksesori', wa: '', foto: ''
+});
+const SAMPLE = [
+  contoh('Naruto Uzumaki','Naruto','Jawa Barat','Bandung',85000),
+  contoh('Nezuko Kamado','Demon Slayer','DKI Jakarta','Jakarta Timur',100000),
+  contoh('Satoru Gojo','Jujutsu Kaisen','Jawa Timur','Surabaya',95000),
+  contoh('Raiden Shogun','Genshin Impact','DI Yogyakarta','Sleman',175000),
+  contoh('Hatsune Miku','Vocaloid','Sumatera Utara','Medan',120000),
+  contoh('Gatotkaca','Mobile Legends','Bali','Denpasar',180000)
+];
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rp = n => 'Rp' + Number(n).toLocaleString('id-ID');
+const wil = prov => Object.keys(WILAYAH).find(w => WILAYAH[w].includes(prov));
+const pic = k => k.foto ? `<img src="${esc(k.foto)}" alt="${esc(k.karakter)}">` : (ICON[k.kat] || '🎭');
+const opts = (arr, first) => `<option value="">${first}</option>` + arr.map(x => `<option>${esc(x)}</option>`).join('');
+const butuhOnline = () => {
+  if (!db) { alert('Fitur ini butuh database. Isi SUPABASE_URL dan SUPABASE_KEY dulu.'); return false; }
+  if (!user) { detail.close(); auth.showModal(); return false; }
+  return true;
+};
+
+// ---------- Filter ----------
+function isiSeri(){
+  const k = $('fKat').value;
+  $('fSeri').innerHTML = opts(Object.keys(SERI).filter(s => !k || SERI[s].kat === k), 'Semua anime/game');
+  isiKar();
+}
+function isiKar(){
+  const s = $('fSeri').value, k = $('fKat').value;
+  const chars = Object.entries(SERI)
+    .filter(([nama, v]) => (!s || nama === s) && (!k || v.kat === k))
+    .flatMap(([, v]) => v.chars).sort();
+  $('fKar').innerHTML = opts(chars, 'Semua karakter');
+}
+function isiProv(){
+  const w = $('fWil').value;
+  $('fProv').innerHTML = opts(w ? WILAYAH[w] : Object.values(WILAYAH).flat(), 'Semua provinsi');
+}
+
+function render(){
+  const q = $('q').value.toLowerCase(), k = $('fKat').value, s = $('fSeri').value, c = $('fKar').value,
+        w = $('fWil').value, p = $('fProv').value, sort = $('fSort').value;
+  shown = data.filter(x =>
+    `${x.karakter} ${x.seri} ${x.toko} ${x.kota}`.toLowerCase().includes(q) &&
+    (!k || x.kat === k) && (!s || x.seri === s) && (!c || x.karakter === c) &&
+    (!w || wil(x.prov) === w) && (!p || x.prov === p));
+  if (sort) shown.sort((a,b) => sort === 'asc' ? a.harga - b.harga : b.harga - a.harga);
+  $('list').innerHTML = shown.map((x,i) => `
+    <div class="card" data-i="${i}">
+      <div class="pic">${pic(x)}</div>
+      <div class="body"><h3>${esc(x.karakter)}</h3>
+        <div>${esc(x.seri)}</div>
+        <div class="price">${rp(x.harga)} / 3 hari</div>
+        <div>📍 ${esc(x.kota)}, ${esc(x.prov)}</div>
+      </div>
+    </div>`).join('') || '<p>Belum ada lapak untuk pilihan ini.</p>';
+}
+
+async function muat(){
+  if (!db) {
+    data = SAMPLE;
+    $('note').textContent = 'Mode contoh: database belum tersambung. Toko dan harga hanya contoh.';
+    $('note').hidden = false;
+  } else {
+    const { data: rows, error } = await db.from('kostum').select('*').order('created_at', { ascending: false }).limit(200);
+    if (error) { $('note').textContent = 'Gagal memuat: ' + error.message; $('note').hidden = false; }
+    data = rows || [];
+  }
+  render();
+}
+
+// ---------- Detail ----------
+$('list').onclick = e => {
+  const card = e.target.closest('.card');
+  if (card) buka(shown[card.dataset.i]);
+};
+function buka(k){
+  const milikku = user && k.owner === user.id;
+  detail.innerHTML = `
+    <div class="pic">${pic(k)}</div>
+    <h2>${esc(k.karakter)}</h2>
+    <p>${esc(k.seri)} · ${esc(k.kat)}</p>
+    <p class="price">${rp(k.harga)} / 3 hari</p>
+    <p>🏪 ${esc(k.toko)}<br>📍 ${esc(k.kota)}, ${esc(k.prov)}<br>📏 Ukuran ${esc(k.ukuran)}</p>
+    <p><b>Isi full set:</b></p>
+    <ul>${k.isi.split(',').map(x => `<li>${esc(x.trim())}</li>`).join('')}</ul>
+    <p>Tambahan per hari: ${rp(k.tambah)}<br>Deposit (dikembalikan): ${rp(k.deposit)}</p>
+    <div class="row">
+      <button class="alt" id="tutup">Tutup</button>
+      ${milikku ? '<button id="hapus">Hapus lapak</button>' : '<button id="chatBtn">💬 Chat</button>'}
+    </div>
+    ${!milikku && k.wa ? '<div class="row"><button id="waBtn" class="alt">WhatsApp</button></div>' : ''}`;
+  $('tutup').onclick = () => detail.close();
+  if (milikku) $('hapus').onclick = async () => {
+    if (!confirm('Hapus lapak ini beserta chatnya?')) return;
+    const { error } = await db.from('kostum').delete().eq('id', k.id);
+    if (error) return alert(error.message);
+    detail.close(); muat();
+  };
+  else $('chatBtn').onclick = () => {
+    if (!butuhOnline()) return;
+    detail.close();
+    bukaChat(k.id, k.owner, `${k.toko} · ${k.karakter}`);
+  };
+  if ($('waBtn')) $('waBtn').onclick = () =>
+    window.open(`https://wa.me/${encodeURIComponent(k.wa.replace(/^0/, '62'))}?text=${encodeURIComponent(`Halo ${k.toko}, kostum ${k.karakter} tersedia?`)}`, '_blank');
+  detail.showModal();
+}
+
+// ---------- Chat ----------
+async function bukaChat(kostumId, lawan, judul){
+  room = { kostumId, lawan };
+  $('chatTitle').textContent = judul;
+  $('msgs').innerHTML = '';
+  chat.showModal();
+  await muatPesan();
+}
+async function muatPesan(){
+  const r = room;
+  const { data: rows, error } = await db.from('pesan').select('*')
+    .eq('kostum_id', r.kostumId)
+    .or(`pengirim.eq.${r.lawan},penerima.eq.${r.lawan}`)
+    .order('id');
+  if (error) return alert(error.message);
+  if (r !== room) return;
+  $('msgs').replaceChildren(...rows.map(m => {
+    const d = document.createElement('div');
+    d.className = 'm' + (m.pengirim === user.id ? ' me' : '');
+    d.textContent = m.isi;
+    return d;
+  }));
+  $('msgs').scrollTop = 1e6;
+}
+$('chatForm').onsubmit = async e => {
+  e.preventDefault();
+  const isi = $('msg').value.trim();
+  if (!isi) return;
+  const { error } = await db.from('pesan').insert({ kostum_id: room.kostumId, penerima: room.lawan, isi });
+  if (error) return alert(error.message);
+  $('msg').value = '';
+  muatPesan();
+};
+
+$('inboxBtn').onclick = async () => {
+  if (!butuhOnline()) return;
+  const { data: rows, error } = await db.from('pesan')
+    .select('*, kostum(karakter, toko, owner)').order('id', { ascending: false }).limit(500);
+  if (error) return alert(error.message);
+  const rooms = new Map();
+  for (const m of rows) {
+    const lawan = m.pengirim === user.id ? m.penerima : m.pengirim;
+    const key = m.kostum_id + lawan;
+    if (!rooms.has(key)) rooms.set(key, { m, lawan });
+  }
+  $('inboxList').replaceChildren(...[...rooms.values()].map(({ m, lawan }) => {
+    const nama = m.kostum.owner === user.id ? 'Penyewa ' + lawan.slice(0, 4) : m.kostum.toko;
+    const b = document.createElement('button');
+    b.className = 'alt';
+    b.textContent = `${nama} · ${m.kostum.karakter}: ${m.isi.slice(0, 40)}`;
+    b.onclick = () => { inbox.close(); bukaChat(m.kostum_id, lawan, `${nama} · ${m.kostum.karakter}`); };
+    return b;
+  }));
+  if (!rooms.size) $('inboxList').textContent = 'Belum ada pesan.';
+  inbox.showModal();
+};
+
+// ---------- Akun ----------
+$('authBtn').onclick = async () => {
+  if (!db) return butuhOnline();
+  if (user) { await db.auth.signOut(); chat.close(); inbox.close(); }
+  else auth.showModal();
+};
+$('authForm').onsubmit = async e => {
+  e.preventDefault();
+  if (!db) return;
+  const cred = Object.fromEntries(new FormData(e.target));
+  const daftar = e.submitter.value === 'daftar';
+  const { data: hasil, error } = daftar ? await db.auth.signUp(cred) : await db.auth.signInWithPassword(cred);
+  if (error) return alert(error.message);
+  if (daftar && !hasil.session) alert('Cek email kamu untuk konfirmasi, lalu masuk.');
+  e.target.reset();
+  auth.close();
+};
+
+// ---------- Tambah lapak ----------
+function kecilkan(file){
+  return new Promise(ok => {
+    if (!file || !file.size) return ok('');
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, 600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = img.width * s; c.height = img.height * s;
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      ok(c.toDataURL('image/jpeg', 0.7));
+    };
+    img.onerror = () => ok('');
+    img.src = url;
+  });
+}
+$('addBtn').onclick = () => { if (butuhOnline()) add.showModal(); };
+$('aSeri').onchange = () => {
+  const s = SERI[$('aSeri').value];
+  $('karList').innerHTML = (s ? s.chars : []).map(c => `<option value="${esc(c)}">`).join('');
+  $('aKar').value = '';
+};
+$('addForm').onsubmit = async e => {
+  e.preventDefault();
+  const form = e.target, row = Object.fromEntries(new FormData(form));
+  row.kat = SERI[row.seri].kat;
+  if (row.seri === 'Lainnya' && row.serilain.trim()) row.seri = row.serilain.trim();
+  delete row.serilain;
+  row.foto = await kecilkan(row.foto);
+  const { error } = await db.from('kostum').insert(row);
+  if (error) return alert(error.message);
+  form.reset(); add.close(); muat();
+};
+
+// ---------- Mulai ----------
+$('fKat').innerHTML = opts(Object.keys(KARAKTER), 'Semua kategori');
+$('fWil').innerHTML = opts(Object.keys(WILAYAH), 'Semua wilayah');
+$('aSeri').innerHTML = opts(Object.keys(SERI), 'Pilih anime / game / seri');
+$('aProv').innerHTML = opts(Object.values(WILAYAH).flat(), 'Pilih provinsi');
+$('q').oninput = render;
+$('fKat').onchange = () => { isiSeri(); render(); };
+$('fSeri').onchange = () => { isiKar(); render(); };
+$('fWil').onchange = () => { isiProv(); render(); };
+['fKar','fProv','fSort'].forEach(id => $(id).onchange = render);
+isiSeri(); isiProv(); muat();
+
+if (db) {
+  db.auth.onAuthStateChange((_, session) => {
+    user = session?.user || null;
+    $('authBtn').textContent = user ? 'Keluar' : 'Masuk';
+  });
+  db.channel('pesan').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'pesan' },
+    () => { if (chat.open && user) muatPesan(); }).subscribe();
+}
+</script>
+</body>
+</html>

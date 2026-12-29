@@ -22,6 +22,12 @@ main{max-width:1000px;margin:auto;padding:16px}
 .card{background:#fff;border-radius:12px;overflow:hidden;cursor:pointer;box-shadow:0 1px 4px #0002}
 .pic{height:150px;background:#ddd2f7;display:flex;align-items:center;justify-content:center;font-size:56px}
 .pic img{width:100%;height:100%;object-fit:cover}
+.galeri{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory}
+.galeri .pic{flex:0 0 100%;height:280px;scroll-snap-align:start}
+.galeri img{object-fit:contain}
+.thumbs{display:flex;gap:6px}
+.thumbs img,.avatar{width:64px;height:64px;object-fit:cover;border-radius:8px}
+.avatar{border-radius:50%}
 .body{padding:10px;font-size:13px}
 .body h3{font-size:14px}
 .price{color:#d9480f;font-weight:700;font-size:15px;margin:4px 0}
@@ -44,7 +50,8 @@ form{display:grid;gap:8px}
   <div class="top">
     <b>🎭 SewaCosplay</b>
     <button class="alt" id="inboxBtn">💬 Pesan</button>
-    <button class="alt" id="addBtn">+ Lapak</button>
+    <button class="alt" id="addBtn">+ Posting</button>
+    <button class="alt" id="akunBtn">👤</button>
     <button class="alt" id="authBtn">Masuk</button>
   </div>
   <input id="q" placeholder="Cari karakter, anime, game, toko, kota...">
@@ -96,7 +103,7 @@ form{display:grid;gap:8px}
 </dialog>
 
 <dialog id="add">
-  <h2>Daftarkan Kostum</h2>
+  <h2>Posting Kostum</h2>
   <form id="addForm">
     <select name="seri" id="aSeri" required></select>
     <input name="karakter" id="aKar" list="karList" placeholder="Nama karakter (pilih atau ketik)" maxlength="80" required>
@@ -111,9 +118,23 @@ form{display:grid;gap:8px}
     <input name="ukuran" placeholder="Ukuran (S, M, L, XL)" maxlength="40" required>
     <input name="isi" placeholder="Isi full set, pisahkan dengan koma" maxlength="500" required>
     <input name="wa" type="tel" placeholder="WhatsApp (opsional, tampil publik)" pattern="(08|628)[0-9]{7,12}">
-    <label>Foto kostum <input name="foto" type="file" accept="image/*"></label>
+    <label>Foto kostum (maks. 4) <input id="aFoto" type="file" accept="image/*" multiple></label>
+    <div class="thumbs" id="preview"></div>
     <div class="row"><button type="button" class="alt" onclick="add.close()">Batal</button><button>Simpan</button></div>
   </form>
+</dialog>
+
+<dialog id="profil">
+  <div id="pKepala"></div>
+  <form id="pForm">
+    <input name="nama" placeholder="Nama toko / akun" maxlength="80" required>
+    <input name="bio" placeholder="Bio singkat" maxlength="300">
+    <label>Foto profil <input id="pFoto" type="file" accept="image/*"></label>
+    <button>Simpan profil</button>
+  </form>
+  <p><b>Postingan</b></p>
+  <div class="grid" id="pList"></div>
+  <div class="row"><button type="button" class="alt" onclick="profil.close()">Tutup</button></div>
 </dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -182,7 +203,7 @@ const WILAYAH = {
 const ICON = {"Anime":"🥷","Game":"🎮","Film & Series":"🎬","Tokusatsu":"🦾","Vtuber & Vocaloid":"🎤","Lainnya":"🎭"};
 
 const $ = id => document.getElementById(id);
-const detail = $('detail'), chat = $('chat'), add = $('add'), auth = $('auth'), inbox = $('inbox');
+const detail = $('detail'), chat = $('chat'), add = $('add'), auth = $('auth'), inbox = $('inbox'), profil = $('profil');
 const db = SUPABASE_URL && SUPABASE_KEY && window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 let user = null, data = [], shown = [], room = null;
 
@@ -205,7 +226,7 @@ const wil = prov => Object.keys(WILAYAH).find(w => WILAYAH[w].includes(prov));
 const pic = k => k.foto ? `<img src="${esc(k.foto)}" alt="${esc(k.karakter)}">` : (ICON[k.kat] || '🎭');
 const opts = (arr, first) => `<option value="">${first}</option>` + arr.map(x => `<option>${esc(x)}</option>`).join('');
 const butuhOnline = () => {
-  if (!db) { alert('Fitur ini butuh database. Isi SUPABASE_URL dan SUPABASE_KEY dulu.'); return false; }
+  if (!db) { alert('Akun, posting, dan chat aktif setelah database Supabase disambungkan.'); return false; }
   if (!user) { detail.close(); auth.showModal(); return false; }
   return true;
 };
@@ -268,13 +289,17 @@ $('list').onclick = e => {
 function buka(k){
   const milikku = user && k.owner === user.id;
   detail.innerHTML = `
-    <div class="pic">${pic(k)}</div>
+    <div class="galeri">${k.fotos?.length
+      ? k.fotos.map(f => `<div class="pic"><img src="${esc(f)}" alt="${esc(k.karakter)}"></div>`).join('')
+      : `<div class="pic">${pic(k)}</div>`}</div>
+    ${k.fotos?.length > 1 ? `<p>Geser untuk melihat ${k.fotos.length} foto</p>` : ''}
     <h2>${esc(k.karakter)}</h2>
     <p>${esc(k.seri)} · ${esc(k.kat)}</p>
     <p class="price">${rp(k.harga)} / 3 hari</p>
     <p>🏪 ${esc(k.toko)}<br>📍 ${esc(k.kota)}, ${esc(k.prov)}<br>📏 Ukuran ${esc(k.ukuran)}</p>
     <p><b>Isi full set:</b></p>
     <ul>${k.isi.split(',').map(x => `<li>${esc(x.trim())}</li>`).join('')}</ul>
+    ${k.owner ? '<div class="row"><button class="alt" id="tokoBtn">🏪 Lihat akun toko</button></div>' : ''}
     <p>Tambahan per hari: ${rp(k.tambah)}<br>Deposit (dikembalikan): ${rp(k.deposit)}</p>
     <div class="row">
       <button class="alt" id="tutup">Tutup</button>
@@ -282,6 +307,7 @@ function buka(k){
     </div>
     ${!milikku && k.wa ? '<div class="row"><button id="waBtn" class="alt">WhatsApp</button></div>' : ''}`;
   $('tutup').onclick = () => detail.close();
+  if (k.owner) $('tokoBtn').onclick = () => { detail.close(); bukaProfil(k.owner); };
   if (milikku) $('hapus').onclick = async () => {
     if (!confirm('Hapus lapak ini beserta chatnya?')) return;
     const { error } = await db.from('kostum').delete().eq('id', k.id);
@@ -373,6 +399,39 @@ $('authForm').onsubmit = async e => {
   auth.close();
 };
 
+// ---------- Akun / profil ----------
+async function bukaProfil(id){
+  const { data: p, error } = await db.from('profil').select('*').eq('id', id).maybeSingle();
+  if (error) return alert(error.message);
+  const milik = data.filter(k => k.owner === id);
+  const saya = user?.id === id;
+  $('pKepala').innerHTML = `
+    ${p?.foto ? `<img class="avatar" src="${esc(p.foto)}" alt="">` : ''}
+    <h2>${esc(p?.nama || milik[0]?.toko || 'Akun baru')}</h2>
+    <p>${esc(p?.bio || '')}</p>`;
+  $('pForm').reset();
+  $('pForm').hidden = !saya;
+  if (saya) { $('pForm').elements.nama.value = p?.nama || ''; $('pForm').elements.bio.value = p?.bio || ''; }
+  $('pList').innerHTML = milik.map((x, i) => `
+    <div class="card" data-i="${i}"><div class="pic">${pic(x)}</div>
+    <div class="body"><h3>${esc(x.karakter)}</h3><div class="price">${rp(x.harga)}</div></div></div>`).join('') || '<p>Belum ada postingan.</p>';
+  $('pList').onclick = e => {
+    const c = e.target.closest('.card');
+    if (c) { profil.close(); buka(milik[c.dataset.i]); }
+  };
+  if (!profil.open) profil.showModal();
+}
+$('akunBtn').onclick = () => { if (butuhOnline()) bukaProfil(user.id); };
+$('pForm').onsubmit = async e => {
+  e.preventDefault();
+  const row = { id: user.id, ...Object.fromEntries(new FormData(e.target)) };
+  const foto = await kecilkan($('pFoto').files[0]);
+  if (foto) row.foto = foto;
+  const { error } = await db.from('profil').upsert(row);
+  if (error) return alert(error.message);
+  bukaProfil(user.id);
+};
+
 // ---------- Tambah lapak ----------
 function kecilkan(file){
   return new Promise(ok => {
@@ -390,6 +449,11 @@ function kecilkan(file){
   });
 }
 $('addBtn').onclick = () => { if (butuhOnline()) add.showModal(); };
+$('aFoto').onchange = async () => {
+  if ($('aFoto').files.length > 4) { alert('Maksimal 4 foto.'); $('aFoto').value = ''; }
+  const urls = await Promise.all([...$('aFoto').files].map(kecilkan));
+  $('preview').innerHTML = urls.filter(Boolean).map(u => `<img src="${u}" alt="">`).join('');
+};
 $('aSeri').onchange = () => {
   const s = SERI[$('aSeri').value];
   $('karList').innerHTML = (s ? s.chars : []).map(c => `<option value="${esc(c)}">`).join('');
@@ -401,10 +465,11 @@ $('addForm').onsubmit = async e => {
   row.kat = SERI[row.seri].kat;
   if (row.seri === 'Lainnya' && row.serilain.trim()) row.seri = row.serilain.trim();
   delete row.serilain;
-  row.foto = await kecilkan(row.foto);
+  row.fotos = (await Promise.all([...$('aFoto').files].map(kecilkan))).filter(Boolean);
+  row.foto = row.fotos[0] || '';
   const { error } = await db.from('kostum').insert(row);
   if (error) return alert(error.message);
-  form.reset(); add.close(); muat();
+  form.reset(); $('preview').innerHTML = ''; add.close(); muat();
 };
 
 // ---------- Mulai ----------
